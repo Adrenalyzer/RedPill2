@@ -31,27 +31,26 @@
 #define TAG_SAVE_BASE 9060    // + slot (1 to 3)
 #define TAG_CUSTOM_BASE 100   // popup item tags for Custom 1 to 3 are 101 to 103
 
-// The 16 built-in presets: the most vivid full-strength hue for each, plus a lighter tip color.
-// (The animation dims colors as they cycle, so these start at maximum vividness.)
+// The 16 built-in presets: a glyph color and a tip color for each.
 typedef struct { const char *name; const char *glyph; const char *tip; } RPPreset;
 #define NUM_PRESETS 16
 static const RPPreset kPresets[NUM_PRESETS] = {
-   {"Classic Green", "00FF00", "66FF66"},
-   {"Lime",          "80FF00", "CCFF80"},
-   {"Yellow",        "FFFF00", "FFFF99"},
-   {"Gold",          "FFCC00", "FFEE88"},
-   {"Orange",        "FF9900", "FFD966"},
-   {"Ember",         "FF5500", "FFAA80"},
-   {"Red",           "FF0000", "FF8080"},
-   {"Hot Pink",      "FF0066", "FF99C2"},
-   {"Magenta",       "FF00FF", "FF99FF"},
-   {"Violet",        "9900FF", "CC99FF"},
-   {"Indigo",        "5533FF", "AA99FF"},
-   {"Blue",          "0066FF", "80B3FF"},
-   {"Sky",           "00AAFF", "99DDFF"},
-   {"Cyan",          "00FFFF", "99FFFF"},
-   {"Turquoise",     "00FFC8", "99FFE6"},
-   {"Emerald",       "00FF80", "99FFCC"}
+   {"Classic Green","00DF00", "AEFF6E"},
+   {"Lime",         "5DFF36", "CCFF80"},
+   {"Yellow",       "FFCB00", "F1A200"},
+   {"Orange",       "FF8600", "FFDD66"},
+   {"Gold",         "FF7800", "FFB200"},
+   {"Ember",        "FF5500", "FFAA80"},
+   {"Red",          "FF1E58", "FF0000"},
+   {"Hot Pink",     "DD0055", "FF99C2"},
+   {"Magenta",      "D600EB", "D07BFF"},
+   {"Violet",       "9900FF", "CC99FF"},
+   {"Indigo",       "6226FF", "B051FF"},
+   {"Blue",         "0084FF", "8081FF"},
+   {"Sky",          "10C1FF", "C3DDFF"},
+   {"Cyan",         "00FFFF", "6D59AE"},
+   {"Turquoise",    "00FFC8", "B9C5FF"},
+   {"Emerald",      "00FF80", "C8FFB4"}
 };
 
 static NSString *const kCustomGlyphKeys[3] = {CUSTOM1_GLYPH_KEY, CUSTOM2_GLYPH_KEY, CUSTOM3_GLYPH_KEY};
