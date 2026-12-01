@@ -28,7 +28,7 @@
 #define TAG_PRESET_POPUP 9040
 #define TAG_DRIFT_SLIDER 9050
 #define TAG_DRIFT_LABEL 9051
-#define TAG_RANDOM_BUTTON 9070
+#define TAG_RANDOM_CHECK 9070
 #define TAG_SAVE_BASE 9060    // + slot (1 to 3)
 #define TAG_CUSTOM_BASE 100   // popup item tags for Custom 1 to 3 are 101 to 103
 
@@ -53,6 +53,15 @@ static const RPPreset kPresets[NUM_PRESETS] = {
    {"Turquoise",    "00FFC8", "B9C5FF"},
    {"Emerald",      "00FF80", "C8FFB4"}
 };
+
+// Pick one of the built-in presets at random (used by "Random each start")
+BOOL RPPickRandomPreset(NSString **glyph, NSString **tip)
+{
+   int pick = (int)arc4random_uniform(NUM_PRESETS);
+   *glyph = @(kPresets[pick].glyph);
+   *tip = @(kPresets[pick].tip);
+   return YES;
+}
 
 static NSString *const kCustomGlyphKeys[3] = {CUSTOM1_GLYPH_KEY, CUSTOM2_GLYPH_KEY, CUSTOM3_GLYPH_KEY};
 static NSString *const kCustomTipKeys[3] = {CUSTOM1_TIP_KEY, CUSTOM2_TIP_KEY, CUSTOM3_TIP_KEY};
@@ -104,7 +113,7 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
 
    // Preset menu: 16 built-in, then three user slots
    [rpContent addSubview:RPLabel(@"Preset:", NSMakeRect(17, H + 152, 62, 17), NSTextAlignmentLeft)];
-   NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(82, H + 147, 230, 26) pullsDown:NO];
+   NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(82, H + 147, 170, 26) pullsDown:NO];
    for (int i = 0; i < NUM_PRESETS; i++) {
       [popup addItemWithTitle:@(kPresets[i].name)];
       [[popup lastItem] setTag:i];
@@ -119,15 +128,13 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
    [popup setAction:@selector(presetChanged:)];
    [rpContent addSubview:popup];
 
-   // Random button: jumps to a randomly chosen built-in preset
-   NSButton *randomButton = [[NSButton alloc] initWithFrame:NSMakeRect(320, H + 147, 100, 26)];
-   [randomButton setTitle:@"Random"];
-   [randomButton setBezelStyle:NSBezelStyleRounded];
-   [randomButton setTag:TAG_RANDOM_BUTTON];
-   [randomButton setToolTip:@"Pick a random preset (click again for another)"];
-   [randomButton setTarget:self];
-   [randomButton setAction:@selector(randomPreset:)];
-   [rpContent addSubview:randomButton];
+   // Random toggle: when ticked, each time the saver starts it picks one of the 16 presets at random
+   NSButton *randomCheck = [[NSButton alloc] initWithFrame:NSMakeRect(262, H + 150, 175, 20)];
+   [randomCheck setButtonType:NSButtonTypeSwitch];
+   [randomCheck setTitle:@"Random each start"];
+   [randomCheck setTag:TAG_RANDOM_CHECK];
+   [randomCheck setToolTip:@"Pick a different built-in preset at random every time the saver starts"];
+   [rpContent addSubview:randomCheck];
 
    // Column headings over the RGB sliders
    NSArray *channelNames = @[@"Red", @"Green", @"Blue"];
@@ -202,6 +209,8 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
    NSString *tip = [defaults stringForKey:TIPCOLOR_KEY];
    [self rpSetRow:0 hex:(glyph != nil ? glyph : GLYPHCOLOR_DEFAULT)];
    [self rpSetRow:1 hex:(tip != nil ? tip : TIPCOLOR_DEFAULT)];
+   NSButton *randomCheck = [rpContent viewWithTag:TAG_RANDOM_CHECK];
+   [randomCheck setState:([defaults boolForKey:RANDOMSTART_KEY] ? NSControlStateValueOn : NSControlStateValueOff)];
    NSSlider *drift = [rpContent viewWithTag:TAG_DRIFT_SLIDER];
    [drift setFloatValue:[defaults floatForKey:DRIFT_KEY]];
    [self driftSlid:drift];
@@ -284,20 +293,6 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
       [self rpSetRow:0 hex:glyph];
       [self rpSetRow:1 hex:tip];
    }
-}
-
-// Pick a random built-in preset (never the one already showing, so every click changes the look)
-- (void)randomPreset:(id)sender
-{
-   NSPopUpButton *popup = [rpContent viewWithTag:TAG_PRESET_POPUP];
-   NSInteger current = [[popup selectedItem] tag];
-   NSInteger pick;
-   do {
-      pick = (NSInteger)arc4random_uniform(NUM_PRESETS);
-   } while (pick == current);
-   [popup selectItemWithTag:pick];
-   [self rpSetRow:0 hex:@(kPresets[pick].glyph)];
-   [self rpSetRow:1 hex:@(kPresets[pick].tip)];
 }
 
 // A hex box was edited: accept it if valid, otherwise put back what the sliders say
@@ -403,6 +398,7 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
    [mainonly setState:MAINONLY_DEFAULT_BOOLEAN];
    [self rpSetRow:0 hex:GLYPHCOLOR_DEFAULT];
    [self rpSetRow:1 hex:TIPCOLOR_DEFAULT];
+   [(NSButton *)[rpContent viewWithTag:TAG_RANDOM_CHECK] setState:NSControlStateValueOff];
    NSSlider *drift = [rpContent viewWithTag:TAG_DRIFT_SLIDER];
    [drift setFloatValue:[DRIFT_DEFAULT floatValue]];
    [self driftSlid:drift];
@@ -456,6 +452,7 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
    [defaults setObject:[glyphText uppercaseString] forKey:GLYPHCOLOR_KEY];
    [defaults setObject:[tipText uppercaseString] forKey:TIPCOLOR_KEY];
    [defaults setFloat:(float)[(NSSlider *)[rpContent viewWithTag:TAG_DRIFT_SLIDER] doubleValue] forKey:DRIFT_KEY];
+   [defaults setBool:([(NSButton *)[rpContent viewWithTag:TAG_RANDOM_CHECK] state] == NSControlStateValueOn) forKey:RANDOMSTART_KEY];
    // Set values based on new positions and states of UI elements
    [defaults setFloat:[strips floatValue] forKey:STRIPS_KEY];
    [defaults setFloat:[velocity floatValue] forKey:VELOCITY_KEY];

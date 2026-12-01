@@ -1,0 +1,225 @@
+diff --git a/MatrixPrefsWindow.h b/MatrixPrefsWindow.h
+index 1062e12..fa483f2 100644
+--- a/MatrixPrefsWindow.h
++++ b/MatrixPrefsWindow.h
+@@ -36,6 +36,7 @@
+ #define MAINONLY_KEY @"mainonly"
+ #define SPOON_KEY @"spoon"
+ #define GLYPHCOLOR_KEY @"glyphcolor"
++#define RANDOMSTART_KEY @"randomstart"
+ #define TIPCOLOR_KEY @"tipcolor"
+ #define DRIFT_KEY @"huedrift"
+ // Three user-storable presets, each a glyph color and a tip color
+@@ -59,6 +60,7 @@
+ #define MAINONLY_DEFAULT @"NO"
+ #define MAINONLY_DEFAULT_BOOLEAN FALSE
+ #define GLYPHCOLOR_DEFAULT @"00FF00"
++#define RANDOMSTART_DEFAULT @"NO"
+ #define TIPCOLOR_DEFAULT @"66FF66"
+ #define DRIFT_DEFAULT @"12"
+ #define CUSTOM1_GLYPH_DEFAULT @"FF9900"
+@@ -104,6 +106,9 @@ static inline BOOL RPParseHexColor(NSString *s, float *r, float *g, float *b)
+    return YES;
+ }
+ 
++// Pick one of the 16 built-in presets at random; returns its glyph and tip hex strings.
++BOOL RPPickRandomPreset(NSString **glyph, NSString **tip);
++
+ @interface MatrixPrefsWindow :  NSWindowController
+ {
+    IBOutlet NSSlider *strips;
+@@ -131,6 +136,5 @@ static inline BOOL RPParseHexColor(NSString *s, float *r, float *g, float *b)
+ - (void)hexEdited:(id)sender;
+ - (void)rgbSlid:(id)sender;
+ - (void)driftSlid:(id)sender;
+-- (void)randomPreset:(id)sender;
+ - (void)saveCustom:(id)sender;
+ @end
+diff --git a/MatrixPrefsWindow.m b/MatrixPrefsWindow.m
+index 34828af..8377d0d 100644
+--- a/MatrixPrefsWindow.m
++++ b/MatrixPrefsWindow.m
+@@ -28,7 +28,7 @@
+ #define TAG_PRESET_POPUP 9040
+ #define TAG_DRIFT_SLIDER 9050
+ #define TAG_DRIFT_LABEL 9051
+-#define TAG_RANDOM_BUTTON 9070
++#define TAG_RANDOM_CHECK 9070
+ #define TAG_SAVE_BASE 9060    // + slot (1 to 3)
+ #define TAG_CUSTOM_BASE 100   // popup item tags for Custom 1 to 3 are 101 to 103
+ 
+@@ -54,6 +54,15 @@ static const RPPreset kPresets[NUM_PRESETS] = {
+    {"Emerald",      "00FF80", "C8FFB4"}
+ };
+ 
++// Pick one of the built-in presets at random (used by "Random each start")
++BOOL RPPickRandomPreset(NSString **glyph, NSString **tip)
++{
++   int pick = (int)arc4random_uniform(NUM_PRESETS);
++   *glyph = @(kPresets[pick].glyph);
++   *tip = @(kPresets[pick].tip);
++   return YES;
++}
++
+ static NSString *const kCustomGlyphKeys[3] = {CUSTOM1_GLYPH_KEY, CUSTOM2_GLYPH_KEY, CUSTOM3_GLYPH_KEY};
+ static NSString *const kCustomTipKeys[3] = {CUSTOM1_TIP_KEY, CUSTOM2_TIP_KEY, CUSTOM3_TIP_KEY};
+ static NSString *const kCustomGlyphDefaults[3] = {CUSTOM1_GLYPH_DEFAULT, CUSTOM2_GLYPH_DEFAULT, CUSTOM3_GLYPH_DEFAULT};
+@@ -104,7 +113,7 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
+ 
+    // Preset menu: 16 built-in, then three user slots
+    [rpContent addSubview:RPLabel(@"Preset:", NSMakeRect(17, H + 152, 62, 17), NSTextAlignmentLeft)];
+-   NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(82, H + 147, 230, 26) pullsDown:NO];
++   NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(82, H + 147, 170, 26) pullsDown:NO];
+    for (int i = 0; i < NUM_PRESETS; i++) {
+       [popup addItemWithTitle:@(kPresets[i].name)];
+       [[popup lastItem] setTag:i];
+@@ -119,15 +128,13 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
+    [popup setAction:@selector(presetChanged:)];
+    [rpContent addSubview:popup];
+ 
+-   // Random button: jumps to a randomly chosen built-in preset
+-   NSButton *randomButton = [[NSButton alloc] initWithFrame:NSMakeRect(320, H + 147, 100, 26)];
+-   [randomButton setTitle:@"Random"];
+-   [randomButton setBezelStyle:NSBezelStyleRounded];
+-   [randomButton setTag:TAG_RANDOM_BUTTON];
+-   [randomButton setToolTip:@"Pick a random preset (click again for another)"];
+-   [randomButton setTarget:self];
+-   [randomButton setAction:@selector(randomPreset:)];
+-   [rpContent addSubview:randomButton];
++   // Random toggle: when ticked, each time the saver starts it picks one of the 16 presets at random
++   NSButton *randomCheck = [[NSButton alloc] initWithFrame:NSMakeRect(262, H + 150, 175, 20)];
++   [randomCheck setButtonType:NSButtonTypeSwitch];
++   [randomCheck setTitle:@"Random each start"];
++   [randomCheck setTag:TAG_RANDOM_CHECK];
++   [randomCheck setToolTip:@"Pick a different built-in preset at random every time the saver starts"];
++   [rpContent addSubview:randomCheck];
+ 
+    // Column headings over the RGB sliders
+    NSArray *channelNames = @[@"Red", @"Green", @"Blue"];
+@@ -202,6 +209,8 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
+    NSString *tip = [defaults stringForKey:TIPCOLOR_KEY];
+    [self rpSetRow:0 hex:(glyph != nil ? glyph : GLYPHCOLOR_DEFAULT)];
+    [self rpSetRow:1 hex:(tip != nil ? tip : TIPCOLOR_DEFAULT)];
++   NSButton *randomCheck = [rpContent viewWithTag:TAG_RANDOM_CHECK];
++   [randomCheck setState:([defaults boolForKey:RANDOMSTART_KEY] ? NSControlStateValueOn : NSControlStateValueOff)];
+    NSSlider *drift = [rpContent viewWithTag:TAG_DRIFT_SLIDER];
+    [drift setFloatValue:[defaults floatForKey:DRIFT_KEY]];
+    [self driftSlid:drift];
+@@ -286,20 +295,6 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
+    }
+ }
+ 
+-// Pick a random built-in preset (never the one already showing, so every click changes the look)
+-- (void)randomPreset:(id)sender
+-{
+-   NSPopUpButton *popup = [rpContent viewWithTag:TAG_PRESET_POPUP];
+-   NSInteger current = [[popup selectedItem] tag];
+-   NSInteger pick;
+-   do {
+-      pick = (NSInteger)arc4random_uniform(NUM_PRESETS);
+-   } while (pick == current);
+-   [popup selectItemWithTag:pick];
+-   [self rpSetRow:0 hex:@(kPresets[pick].glyph)];
+-   [self rpSetRow:1 hex:@(kPresets[pick].tip)];
+-}
+-
+ // A hex box was edited: accept it if valid, otherwise put back what the sliders say
+ - (void)hexEdited:(id)sender
+ {
+@@ -403,6 +398,7 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
+    [mainonly setState:MAINONLY_DEFAULT_BOOLEAN];
+    [self rpSetRow:0 hex:GLYPHCOLOR_DEFAULT];
+    [self rpSetRow:1 hex:TIPCOLOR_DEFAULT];
++   [(NSButton *)[rpContent viewWithTag:TAG_RANDOM_CHECK] setState:NSControlStateValueOff];
+    NSSlider *drift = [rpContent viewWithTag:TAG_DRIFT_SLIDER];
+    [drift setFloatValue:[DRIFT_DEFAULT floatValue]];
+    [self driftSlid:drift];
+@@ -456,6 +452,7 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
+    [defaults setObject:[glyphText uppercaseString] forKey:GLYPHCOLOR_KEY];
+    [defaults setObject:[tipText uppercaseString] forKey:TIPCOLOR_KEY];
+    [defaults setFloat:(float)[(NSSlider *)[rpContent viewWithTag:TAG_DRIFT_SLIDER] doubleValue] forKey:DRIFT_KEY];
++   [defaults setBool:([(NSButton *)[rpContent viewWithTag:TAG_RANDOM_CHECK] state] == NSControlStateValueOn) forKey:RANDOMSTART_KEY];
+    // Set values based on new positions and states of UI elements
+    [defaults setFloat:[strips floatValue] forKey:STRIPS_KEY];
+    [defaults setFloat:[velocity floatValue] forKey:VELOCITY_KEY];
+diff --git a/MatrixView.h b/MatrixView.h
+index 346dc20..d26e409 100644
+--- a/MatrixView.h
++++ b/MatrixView.h
+@@ -63,6 +63,10 @@
+ 
+    // Preferences window
+    MatrixPrefsWindow *prefsWindow;
++
++   // "Random each start" mode: whether a random preset is in use, and its glyph + tip RGB
++   BOOL randomPicked;
++   float randomRGB[6];
+ }
+ 
+ // Handle a change of preferences/configuration
+diff --git a/MatrixView.m b/MatrixView.m
+index f344cac..692c90b 100644
+--- a/MatrixView.m
++++ b/MatrixView.m
+@@ -82,6 +82,7 @@ NSOpenGLPixelFormat *pixformat;
+       MAINONLY_KEY: MAINONLY_DEFAULT,
+       SPOON_KEY: SPOON_DEFAULT,
+       GLYPHCOLOR_KEY: GLYPHCOLOR_DEFAULT,
++      RANDOMSTART_KEY: RANDOMSTART_DEFAULT,
+       TIPCOLOR_KEY: TIPCOLOR_DEFAULT,
+       DRIFT_KEY: DRIFT_DEFAULT,
+       CUSTOM1_GLYPH_KEY: CUSTOM1_GLYPH_DEFAULT,
+@@ -172,6 +173,16 @@ NSOpenGLPixelFormat *pixformat;
+    if (!RPParseHexColor([defaults stringForKey:TIPCOLOR_KEY], &tr, &tg, &tb)) {
+       tr = 0.4; tg = 1.0; tb = 0.4;
+    }
++   // "Random each start": use a randomly picked preset instead of the saved colors
++   if ([defaults boolForKey:RANDOMSTART_KEY]) {
++      if (!randomPicked) {
++         [self rpPickRandomColors];
++      }
++      gr = randomRGB[0]; gg = randomRGB[1]; gb = randomRGB[2];
++      tr = randomRGB[3]; tg = randomRGB[4]; tb = randomRGB[5];
++   } else {
++      randomPicked = NO;
++   }
+    saverParams.glyphR = gr;
+    saverParams.glyphG = gg;
+    saverParams.glyphB = gb;
+@@ -204,8 +215,36 @@ NSOpenGLPixelFormat *pixformat;
+    }
+ }
+ 
++// Pick a random built-in preset and remember its colors
++- (void)rpPickRandomColors
++{
++   NSString *glyph, *tip;
++   float r, g, b;
++   if (RPPickRandomPreset(&glyph, &tip) &&
++       RPParseHexColor(glyph, &r, &g, &b)) {
++      randomRGB[0] = r; randomRGB[1] = g; randomRGB[2] = b;
++      if (RPParseHexColor(tip, &r, &g, &b)) {
++         randomRGB[3] = r; randomRGB[4] = g; randomRGB[5] = b;
++         randomPicked = YES;
++      }
++   }
++}
++
+ - (void)startAnimation
+ {
++   // Every time the saver starts, random mode picks a fresh preset
++   if (randomPicked) {
++      [self rpPickRandomColors];
++      saverParams.glyphR = randomRGB[0];
++      saverParams.glyphG = randomRGB[1];
++      saverParams.glyphB = randomRGB[2];
++      saverParams.tipR = randomRGB[3];
++      saverParams.tipG = randomRGB[4];
++      saverParams.tipB = randomRGB[5];
++      for (MatrixStrip *strip in matrixStrips) {
++         [strip updateColorParams:&saverParams];
++      }
++   }
+    // Anything to do?
+    if (mainScreenOnly && !isMainScreen) {
+       return;

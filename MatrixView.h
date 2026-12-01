@@ -63,6 +63,10 @@
 
    // Preferences window
    MatrixPrefsWindow *prefsWindow;
+
+   // "Random each start" mode: whether a random preset is in use, and its glyph + tip RGB
+   BOOL randomPicked;
+   float randomRGB[6];
 }
 
 // Handle a change of preferences/configuration

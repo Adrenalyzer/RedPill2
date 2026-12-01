@@ -82,6 +82,7 @@ NSOpenGLPixelFormat *pixformat;
       MAINONLY_KEY: MAINONLY_DEFAULT,
       SPOON_KEY: SPOON_DEFAULT,
       GLYPHCOLOR_KEY: GLYPHCOLOR_DEFAULT,
+      RANDOMSTART_KEY: RANDOMSTART_DEFAULT,
       TIPCOLOR_KEY: TIPCOLOR_DEFAULT,
       DRIFT_KEY: DRIFT_DEFAULT,
       CUSTOM1_GLYPH_KEY: CUSTOM1_GLYPH_DEFAULT,
@@ -172,6 +173,16 @@ NSOpenGLPixelFormat *pixformat;
    if (!RPParseHexColor([defaults stringForKey:TIPCOLOR_KEY], &tr, &tg, &tb)) {
       tr = 0.4; tg = 1.0; tb = 0.4;
    }
+   // "Random each start": use a randomly picked preset instead of the saved colors
+   if ([defaults boolForKey:RANDOMSTART_KEY]) {
+      if (!randomPicked) {
+         [self rpPickRandomColors];
+      }
+      gr = randomRGB[0]; gg = randomRGB[1]; gb = randomRGB[2];
+      tr = randomRGB[3]; tg = randomRGB[4]; tb = randomRGB[5];
+   } else {
+      randomPicked = NO;
+   }
    saverParams.glyphR = gr;
    saverParams.glyphG = gg;
    saverParams.glyphB = gb;
@@ -204,8 +215,36 @@ NSOpenGLPixelFormat *pixformat;
    }
 }
 
+// Pick a random built-in preset and remember its colors
+- (void)rpPickRandomColors
+{
+   NSString *glyph, *tip;
+   float r, g, b;
+   if (RPPickRandomPreset(&glyph, &tip) &&
+       RPParseHexColor(glyph, &r, &g, &b)) {
+      randomRGB[0] = r; randomRGB[1] = g; randomRGB[2] = b;
+      if (RPParseHexColor(tip, &r, &g, &b)) {
+         randomRGB[3] = r; randomRGB[4] = g; randomRGB[5] = b;
+         randomPicked = YES;
+      }
+   }
+}
+
 - (void)startAnimation
 {
+   // Every time the saver starts, random mode picks a fresh preset
+   if (randomPicked) {
+      [self rpPickRandomColors];
+      saverParams.glyphR = randomRGB[0];
+      saverParams.glyphG = randomRGB[1];
+      saverParams.glyphB = randomRGB[2];
+      saverParams.tipR = randomRGB[3];
+      saverParams.tipG = randomRGB[4];
+      saverParams.tipB = randomRGB[5];
+      for (MatrixStrip *strip in matrixStrips) {
+         [strip updateColorParams:&saverParams];
+      }
+   }
    // Anything to do?
    if (mainScreenOnly && !isMainScreen) {
       return;

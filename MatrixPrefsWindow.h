@@ -36,6 +36,7 @@
 #define MAINONLY_KEY @"mainonly"
 #define SPOON_KEY @"spoon"
 #define GLYPHCOLOR_KEY @"glyphcolor"
+#define RANDOMSTART_KEY @"randomstart"
 #define TIPCOLOR_KEY @"tipcolor"
 #define DRIFT_KEY @"huedrift"
 // Three user-storable presets, each a glyph color and a tip color
@@ -59,6 +60,7 @@
 #define MAINONLY_DEFAULT @"NO"
 #define MAINONLY_DEFAULT_BOOLEAN FALSE
 #define GLYPHCOLOR_DEFAULT @"00FF00"
+#define RANDOMSTART_DEFAULT @"NO"
 #define TIPCOLOR_DEFAULT @"66FF66"
 #define DRIFT_DEFAULT @"12"
 #define CUSTOM1_GLYPH_DEFAULT @"FF9900"
@@ -104,6 +106,9 @@ static inline BOOL RPParseHexColor(NSString *s, float *r, float *g, float *b)
    return YES;
 }
 
+// Pick one of the 16 built-in presets at random; returns its glyph and tip hex strings.
+BOOL RPPickRandomPreset(NSString **glyph, NSString **tip);
+
 @interface MatrixPrefsWindow :  NSWindowController
 {
    IBOutlet NSSlider *strips;
@@ -131,6 +136,5 @@ static inline BOOL RPParseHexColor(NSString *s, float *r, float *g, float *b)
 - (void)hexEdited:(id)sender;
 - (void)rgbSlid:(id)sender;
 - (void)driftSlid:(id)sender;
-- (void)randomPreset:(id)sender;
 - (void)saveCustom:(id)sender;
 @end
