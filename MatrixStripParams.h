@@ -19,6 +19,12 @@
 // or visit <URL:http://www.fsf.org/>
 
 // The parameters which determine the animation behavior
+// The saver animates at ANIMATION_FPS frames per second. All the speeds below were tuned for
+// 30 fps, so anything that advances once per frame is multiplied by FRAME_SCALE (0.5 at 60 fps)
+// to keep everything moving at the same on-screen speed.
+#define ANIMATION_FPS 60.0
+#define FRAME_SCALE (30.0 / ANIMATION_FPS)
+
 struct MatrixStripParams {
    GLfloat cellSize; // size of the quad containing one glyph
    int maxCellLife; // max lifetime of a living cell

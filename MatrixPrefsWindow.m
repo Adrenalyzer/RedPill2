@@ -28,6 +28,7 @@
 #define TAG_PRESET_POPUP 9040
 #define TAG_DRIFT_SLIDER 9050
 #define TAG_DRIFT_LABEL 9051
+#define TAG_RANDOM_BUTTON 9070
 #define TAG_SAVE_BASE 9060    // + slot (1 to 3)
 #define TAG_CUSTOM_BASE 100   // popup item tags for Custom 1 to 3 are 101 to 103
 
@@ -117,6 +118,16 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
    [popup setTarget:self];
    [popup setAction:@selector(presetChanged:)];
    [rpContent addSubview:popup];
+
+   // Random button: jumps to a randomly chosen built-in preset
+   NSButton *randomButton = [[NSButton alloc] initWithFrame:NSMakeRect(320, H + 147, 100, 26)];
+   [randomButton setTitle:@"Random"];
+   [randomButton setBezelStyle:NSBezelStyleRounded];
+   [randomButton setTag:TAG_RANDOM_BUTTON];
+   [randomButton setToolTip:@"Pick a random preset (click again for another)"];
+   [randomButton setTarget:self];
+   [randomButton setAction:@selector(randomPreset:)];
+   [rpContent addSubview:randomButton];
 
    // Column headings over the RGB sliders
    NSArray *channelNames = @[@"Red", @"Green", @"Blue"];
@@ -273,6 +284,20 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
       [self rpSetRow:0 hex:glyph];
       [self rpSetRow:1 hex:tip];
    }
+}
+
+// Pick a random built-in preset (never the one already showing, so every click changes the look)
+- (void)randomPreset:(id)sender
+{
+   NSPopUpButton *popup = [rpContent viewWithTag:TAG_PRESET_POPUP];
+   NSInteger current = [[popup selectedItem] tag];
+   NSInteger pick;
+   do {
+      pick = (NSInteger)arc4random_uniform(NUM_PRESETS);
+   } while (pick == current);
+   [popup selectItemWithTag:pick];
+   [self rpSetRow:0 hex:@(kPresets[pick].glyph)];
+   [self rpSetRow:1 hex:@(kPresets[pick].tip)];
 }
 
 // A hex box was edited: accept it if valid, otherwise put back what the sliders say

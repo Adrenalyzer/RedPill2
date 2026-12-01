@@ -127,7 +127,7 @@ NSOpenGLPixelFormat *pixformat;
    [self addSubview:glview];
    // Now we can release our handle on it
    // Set the animation speed
-   [self setAnimationTimeInterval:1/30.0];
+   [self setAnimationTimeInterval:1.0/ANIMATION_FPS];
    // Initialize the parameters which aren't editable in the dialog box.
    // The idea is to parameterize everything in advance, so that you can
    // change what's editable in the dialog without too much pain.
@@ -312,7 +312,7 @@ struct MatrixStripParams tweaked;
    }
    // If the number of Matrix strips is less than the max, create another every now and again
    maxi = [matrixStrips count];
-   if ((maxi < saverParams.maxStrips) && (RANDOM_FLOAT_01 < saverParams.spawnChance)) {
+   if ((maxi < saverParams.maxStrips) && (RANDOM_FLOAT_01 < saverParams.spawnChance * FRAME_SCALE)) {
       // Copy the current parameters
       tweaked = saverParams;
       // If the velocity is 0, we make the depth random

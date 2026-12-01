@@ -1,0 +1,159 @@
+diff --git a/MatrixPrefsWindow.h b/MatrixPrefsWindow.h
+index d907c8b..1062e12 100644
+--- a/MatrixPrefsWindow.h
++++ b/MatrixPrefsWindow.h
+@@ -131,5 +131,6 @@ static inline BOOL RPParseHexColor(NSString *s, float *r, float *g, float *b)
+ - (void)hexEdited:(id)sender;
+ - (void)rgbSlid:(id)sender;
+ - (void)driftSlid:(id)sender;
++- (void)randomPreset:(id)sender;
+ - (void)saveCustom:(id)sender;
+ @end
+diff --git a/MatrixPrefsWindow.m b/MatrixPrefsWindow.m
+index f6abf6f..34828af 100644
+--- a/MatrixPrefsWindow.m
++++ b/MatrixPrefsWindow.m
+@@ -28,6 +28,7 @@
+ #define TAG_PRESET_POPUP 9040
+ #define TAG_DRIFT_SLIDER 9050
+ #define TAG_DRIFT_LABEL 9051
++#define TAG_RANDOM_BUTTON 9070
+ #define TAG_SAVE_BASE 9060    // + slot (1 to 3)
+ #define TAG_CUSTOM_BASE 100   // popup item tags for Custom 1 to 3 are 101 to 103
+ 
+@@ -118,6 +119,16 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
+    [popup setAction:@selector(presetChanged:)];
+    [rpContent addSubview:popup];
+ 
++   // Random button: jumps to a randomly chosen built-in preset
++   NSButton *randomButton = [[NSButton alloc] initWithFrame:NSMakeRect(320, H + 147, 100, 26)];
++   [randomButton setTitle:@"Random"];
++   [randomButton setBezelStyle:NSBezelStyleRounded];
++   [randomButton setTag:TAG_RANDOM_BUTTON];
++   [randomButton setToolTip:@"Pick a random preset (click again for another)"];
++   [randomButton setTarget:self];
++   [randomButton setAction:@selector(randomPreset:)];
++   [rpContent addSubview:randomButton];
++
+    // Column headings over the RGB sliders
+    NSArray *channelNames = @[@"Red", @"Green", @"Blue"];
+    for (int k = 0; k < 3; k++) {
+@@ -275,6 +286,20 @@ static NSTextField *RPLabel(NSString *text, NSRect frame, NSTextAlignment align)
+    }
+ }
+ 
++// Pick a random built-in preset (never the one already showing, so every click changes the look)
++- (void)randomPreset:(id)sender
++{
++   NSPopUpButton *popup = [rpContent viewWithTag:TAG_PRESET_POPUP];
++   NSInteger current = [[popup selectedItem] tag];
++   NSInteger pick;
++   do {
++      pick = (NSInteger)arc4random_uniform(NUM_PRESETS);
++   } while (pick == current);
++   [popup selectItemWithTag:pick];
++   [self rpSetRow:0 hex:@(kPresets[pick].glyph)];
++   [self rpSetRow:1 hex:@(kPresets[pick].tip)];
++}
++
+ // A hex box was edited: accept it if valid, otherwise put back what the sliders say
+ - (void)hexEdited:(id)sender
+ {
+diff --git a/MatrixStrip.m b/MatrixStrip.m
+index 792f115..c237911 100644
+--- a/MatrixStrip.m
++++ b/MatrixStrip.m
+@@ -274,7 +274,7 @@ static void GlyphColorAt(GLfloat level, const GLfloat *base, const GLfloat *tip,
+    gstep = stripParams.colorCycleSpeed;
+    // Work out this strip's base and tip colors, with its own slowly wandering hue shift
+    GLfloat shift = stripParams.hueDrift * sinf(huePhase);
+-   huePhase += huePhaseStep;
++   huePhase += huePhaseStep * FRAME_SCALE;
+    if (huePhase > 6.2832) {
+       huePhase -= 6.2832;
+    }
+@@ -303,7 +303,7 @@ static void GlyphColorAt(GLfloat level, const GLfloat *base, const GLfloat *tip,
+       }
+    }
+    // Cycle the start color used above, to make the colors appear to fall
+-   startColor -= stripParams.colorFallSpeed;
++   startColor -= stripParams.colorFallSpeed * FRAME_SCALE;
+    if (startColor < 0.2) {
+       startColor = 1.0;
+    }
+@@ -498,7 +498,7 @@ float zapchance;
+    nearfront = (-myZ - stripParams.minDepth) < 5.0;
+    if (nearfront) {
+       // If so, we want a 1.0 probability of the cells being dead by the time they move the last 5.0
+-      zapchance = 1.0 / (5.0 / stripParams.driftSpeed);
++      zapchance = 1.0 / (5.0 / (stripParams.driftSpeed * FRAME_SCALE));
+       // Zap some random cells
+       for (c = stripSize - 1; c >= 0; c--) {
+          if (RANDOM_FLOAT_01 < zapchance) {
+@@ -509,7 +509,7 @@ float zapchance;
+       }
+    }
+    // Now for normal movement. Move the cursor down.
+-   cursorOffset -= stripParams.cursorSpeed;
++   cursorOffset -= stripParams.cursorSpeed * FRAME_SCALE;
+    if (cursorOffset < 0) {
+       cursorOffset = 1.0;
+       // Cursor has fallen to the bottom of its cell.
+@@ -544,7 +544,8 @@ float zapchance;
+          return TRUE;
+       }
+    }
+-   if (framecounter++ == stripParams.framesPerLivingCellChange) {
++   // Glyphs change every (framesPerLivingCellChange + 1) frames at 30 fps; scale that to the real frame rate
++   if (++framecounter >= (int)lround((stripParams.framesPerLivingCellChange + 1) / FRAME_SCALE)) {
+       framecounter = 0;
+       [self randomizeCursorGlyph];
+       // Animate the cells based on their state
+@@ -581,7 +582,7 @@ float zapchance;
+    // Generate color vertices
+    [self computeColorVertices];
+    // Move the strip towards the viewer
+-   myZ += stripParams.driftSpeed;
++   myZ += stripParams.driftSpeed * FRAME_SCALE;
+    if (-myZ < stripParams.minDepth) {
+       return TRUE;
+    }
+diff --git a/MatrixStripParams.h b/MatrixStripParams.h
+index 6328bfa..8f51002 100644
+--- a/MatrixStripParams.h
++++ b/MatrixStripParams.h
+@@ -19,6 +19,12 @@
+ // or visit <URL:http://www.fsf.org/>
+ 
+ // The parameters which determine the animation behavior
++// The saver animates at ANIMATION_FPS frames per second. All the speeds below were tuned for
++// 30 fps, so anything that advances once per frame is multiplied by FRAME_SCALE (0.5 at 60 fps)
++// to keep everything moving at the same on-screen speed.
++#define ANIMATION_FPS 60.0
++#define FRAME_SCALE (30.0 / ANIMATION_FPS)
++
+ struct MatrixStripParams {
+    GLfloat cellSize; // size of the quad containing one glyph
+    int maxCellLife; // max lifetime of a living cell
+diff --git a/MatrixView.m b/MatrixView.m
+index 9f3014d..f344cac 100644
+--- a/MatrixView.m
++++ b/MatrixView.m
+@@ -127,7 +127,7 @@ NSOpenGLPixelFormat *pixformat;
+    [self addSubview:glview];
+    // Now we can release our handle on it
+    // Set the animation speed
+-   [self setAnimationTimeInterval:1/30.0];
++   [self setAnimationTimeInterval:1.0/ANIMATION_FPS];
+    // Initialize the parameters which aren't editable in the dialog box.
+    // The idea is to parameterize everything in advance, so that you can
+    // change what's editable in the dialog without too much pain.
+@@ -312,7 +312,7 @@ struct MatrixStripParams tweaked;
+    }
+    // If the number of Matrix strips is less than the max, create another every now and again
+    maxi = [matrixStrips count];
+-   if ((maxi < saverParams.maxStrips) && (RANDOM_FLOAT_01 < saverParams.spawnChance)) {
++   if ((maxi < saverParams.maxStrips) && (RANDOM_FLOAT_01 < saverParams.spawnChance * FRAME_SCALE)) {
+       // Copy the current parameters
+       tweaked = saverParams;
+       // If the velocity is 0, we make the depth random

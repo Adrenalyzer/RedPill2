@@ -274,7 +274,7 @@ static void GlyphColorAt(GLfloat level, const GLfloat *base, const GLfloat *tip,
    gstep = stripParams.colorCycleSpeed;
    // Work out this strip's base and tip colors, with its own slowly wandering hue shift
    GLfloat shift = stripParams.hueDrift * sinf(huePhase);
-   huePhase += huePhaseStep;
+   huePhase += huePhaseStep * FRAME_SCALE;
    if (huePhase > 6.2832) {
       huePhase -= 6.2832;
    }
@@ -303,7 +303,7 @@ static void GlyphColorAt(GLfloat level, const GLfloat *base, const GLfloat *tip,
       }
    }
    // Cycle the start color used above, to make the colors appear to fall
-   startColor -= stripParams.colorFallSpeed;
+   startColor -= stripParams.colorFallSpeed * FRAME_SCALE;
    if (startColor < 0.2) {
       startColor = 1.0;
    }
@@ -498,7 +498,7 @@ float zapchance;
    nearfront = (-myZ - stripParams.minDepth) < 5.0;
    if (nearfront) {
       // If so, we want a 1.0 probability of the cells being dead by the time they move the last 5.0
-      zapchance = 1.0 / (5.0 / stripParams.driftSpeed);
+      zapchance = 1.0 / (5.0 / (stripParams.driftSpeed * FRAME_SCALE));
       // Zap some random cells
       for (c = stripSize - 1; c >= 0; c--) {
          if (RANDOM_FLOAT_01 < zapchance) {
@@ -509,7 +509,7 @@ float zapchance;
       }
    }
    // Now for normal movement. Move the cursor down.
-   cursorOffset -= stripParams.cursorSpeed;
+   cursorOffset -= stripParams.cursorSpeed * FRAME_SCALE;
    if (cursorOffset < 0) {
       cursorOffset = 1.0;
       // Cursor has fallen to the bottom of its cell.
@@ -544,7 +544,8 @@ float zapchance;
          return TRUE;
       }
    }
-   if (framecounter++ == stripParams.framesPerLivingCellChange) {
+   // Glyphs change every (framesPerLivingCellChange + 1) frames at 30 fps; scale that to the real frame rate
+   if (++framecounter >= (int)lround((stripParams.framesPerLivingCellChange + 1) / FRAME_SCALE)) {
       framecounter = 0;
       [self randomizeCursorGlyph];
       // Animate the cells based on their state
@@ -581,7 +582,7 @@ float zapchance;
    // Generate color vertices
    [self computeColorVertices];
    // Move the strip towards the viewer
-   myZ += stripParams.driftSpeed;
+   myZ += stripParams.driftSpeed * FRAME_SCALE;
    if (-myZ < stripParams.minDepth) {
       return TRUE;
    }

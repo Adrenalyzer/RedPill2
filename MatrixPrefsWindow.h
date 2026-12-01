@@ -131,5 +131,6 @@ static inline BOOL RPParseHexColor(NSString *s, float *r, float *g, float *b)
 - (void)hexEdited:(id)sender;
 - (void)rgbSlid:(id)sender;
 - (void)driftSlid:(id)sender;
+- (void)randomPreset:(id)sender;
 - (void)saveCustom:(id)sender;
 @end
